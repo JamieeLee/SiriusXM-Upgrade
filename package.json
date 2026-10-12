@@ -1,0 +1,25 @@
+{
+  "name": "siriusxm-upgrade",
+  "version": "1.0.0",
+  "description": "SiriusXM desktop player using Electron",
+  "main": "main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "electron ."
+  },
+  "keywords": [],
+  "author": "SiriusXM Radio Inc.",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@electron-forge/cli": "^8.0.1",
+    "@electron-forge/maker-squirrel": "^8.0.1",
+    "electron": "^44.7.0"
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.4": true
+  },
+  "dependencies": {
+    "electron-squirrel-startup": "^1.0.1"
+  }
+}
