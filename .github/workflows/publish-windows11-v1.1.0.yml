@@ -1,0 +1,72 @@
+name: Publish Windows 11 v1.1.0
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-windows11-v1.1.0.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-windows11-v1.1.0
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ARTIFACT_ID: '16120173180'
+      TESTED_COMMIT: fd15846e47445cf52bb4e95bf94c1ebb9287d3ff
+      TAG: v1.1.0
+    steps:
+      - name: Download and publish the tested MSIX bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; leaving it unchanged."
+            exit 0
+          fi
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID" |
+            jq -e --arg sha "$TESTED_COMMIT" '.expired == false and .name == "SiriusXM-Windows-MSIX" and .workflow_run.head_sha == $sha'
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" \
+            -o SiriusXM-Windows-MSIX.zip
+          unzip -tq SiriusXM-Windows-MSIX.zip
+          for file in SiriusXM.msix SiriusXM-Publisher.cer Install-SiriusXM.cmd Install-SiriusXM.ps1; do
+            unzip -Z1 SiriusXM-Windows-MSIX.zip | grep -Fx "$file"
+          done
+          cat > release-notes.md <<'NOTES'
+          ## Windows 11 Edition
+
+          This unofficial desktop wrapper restores the Windows-managed application experience of the original SiriusXM app using Electron and Chromium.
+
+          - Native MSIX installation and Windows Settings integration.
+          - Terminate, Repair and Reset controls, with Windows-managed application data.
+          - System tray support and a clean player window without the default Electron menu bar.
+
+          ### Installation
+
+          1. Download and extract the entire SiriusXM-Windows-MSIX.zip archive.
+          2. Run Install-SiriusXM.cmd as your normal Windows user.
+          3. Review the independent publisher certificate and approve local trust if you trust this project. Administrator approval is required for certificate installation.
+          4. Launch SiriusXM from the Start menu.
+
+          If switching from the old EXE installer or an unsigned test package, quit and uninstall that version first. Reset clears app data and may require signing in again.
+
+          This release contains the previously built MSIX bundle without rebuilding or re-signing it. The internal package version remains 1.0.0. The self-signed certificate is not issued by SiriusXM; Windows may require renewed trust for future builds.
+
+          This is an unofficial community project, not affiliated with, endorsed by, or supported by SiriusXM. A SiriusXM account and subscription may be required.
+          NOTES
+          gh release create "$TAG" SiriusXM-Windows-MSIX.zip \
+            --target "$TESTED_COMMIT" \
+            --title "SiriusXM Upgrade v1.1.0 – Windows 11 Edition" \
+            --notes-file release-notes.md --latest
