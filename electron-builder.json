@@ -1,0 +1,39 @@
+{
+  "appId": "com.jamieelee.siriusxmupgrade",
+  "productName": "SiriusXM",
+  "directories": {
+    "output": "dist"
+  },
+  "files": [
+    "main.js",
+    "icon.ico",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "icon.ico",
+    "artifactName": "SiriusXM-Setup.exe"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": true,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "SiriusXM",
+    "uninstallDisplayName": "SiriusXM",
+    "installerIcon": "icon.ico",
+    "uninstallerIcon": "icon.ico",
+    "runAfterFinish": true,
+    "deleteAppDataOnUninstall": false
+  },
+  "npmRebuild": false
+}

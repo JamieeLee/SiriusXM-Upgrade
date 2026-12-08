@@ -13,7 +13,9 @@ An unofficial Electron-based Windows desktop wrapper for the SiriusXM web player
 
 ## Installation
 
-Download `SiriusXM-Setup.exe` from the [Releases page](https://github.com/JamieeLee/SiriusXM-Upgrade/releases) and run the installer.
+Download `SiriusXM-Setup.exe` from a successful [Windows installer build](https://github.com/JamieeLee/SiriusXM-Upgrade/actions) (unzip the Actions artifact first). The [Releases page](https://github.com/JamieeLee/SiriusXM-Upgrade/releases) also contains the original Squirrel installer.
+
+The new NSIS installer provides a setup wizard, installation location and user/all-users options, progress, shortcuts, and an uninstaller. If you installed the old Squirrel build, quit it from the system tray and uninstall it from Windows Settings before installing the new version. The two installers do not share an upgrade mechanism. The installer is unsigned; Windows may show a SmartScreen warning.
 
 A SiriusXM account and subscription may be required to access content.
 
@@ -28,16 +30,17 @@ Clone the repository, install dependencies, and launch the app:
 ```powershell
 git clone https://github.com/JamieeLee/SiriusXM-Upgrade.git
 cd SiriusXM-Upgrade
-npm install
-npx electron-forge start
+npm ci
+npm start
 ```
 
-To package the application and create the Windows installer:
+To build the 64-bit Windows NSIS installer on Windows:
 
 ```powershell
-npx electron-forge package
-npx electron-forge make
+npm run build:windows
 ```
+
+The installer is written to `dist/SiriusXM-Setup.exe`. The build command uses a pinned electron-builder version through npm exec; the existing Forge configuration remains available for legacy Squirrel packaging. GitHub Actions can also build the installer without a local development environment.
 
 ## Disclaimer
 

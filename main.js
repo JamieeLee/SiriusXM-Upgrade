@@ -78,7 +78,7 @@ function createTray() {
 }
 
 app.whenReady().then(() => {
-  app.setAppUserModelId('SiriusXM');
+  app.setAppUserModelId('com.jamieelee.siriusxmupgrade');
   createWindow();
   createTray();
 });
