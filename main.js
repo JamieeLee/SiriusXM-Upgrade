@@ -2,6 +2,23 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage } = require('electron');
 const path = require('node:path');
 
+const fs = require('node:fs');
+
+// Use Windows-managed LocalState for the packaged build so Reset can clear
+// the Chromium profile, cookies and cache without touching the NSIS profile.
+if (process.windowsStore && process.env.LOCALAPPDATA) {
+  const packageDir = path.basename(path.dirname(process.execPath));
+  const match = /^([^_]+)_\d+\.\d+\.\d+\.\d+_[^_]+_[^_]*_([^_]+)$/.exec(packageDir);
+  if (match && match[1] === 'JamieeLee.SiriusXMUpgrade') {
+    const data = path.join(process.env.LOCALAPPDATA, 'Packages',
+      match[1] + '_' + match[2], 'LocalState', 'SiriusXM');
+    fs.mkdirSync(data, { recursive: true });
+    app.setPath('userData', data);
+    app.setPath('sessionData', data);
+  }
+}
+
+
 let mainWindow;
 let tray;
 let quitting = false;
@@ -78,7 +95,7 @@ function createTray() {
 }
 
 app.whenReady().then(() => {
-  app.setAppUserModelId('com.jamieelee.siriusxmupgrade');
+  if (!process.windowsStore) app.setAppUserModelId('com.jamieelee.siriusxmupgrade');
   createWindow();
   createTray();
 });

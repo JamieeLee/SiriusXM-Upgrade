@@ -6,7 +6,9 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "electron .",
-    "build:windows": "npm exec --yes --package=electron-builder@26.18.0 -- electron-builder --config electron-builder.json --win nsis --x64 --publish never"
+    "build:windows": "npm exec --yes --package=electron-builder@26.18.0 -- electron-builder --config electron-builder.json --win nsis --x64 --publish never",
+    "prebuild:windows": "powershell.exe -NoProfile -File scripts/prepare-icons.ps1",
+    "build:msix": "powershell.exe -NoProfile -File scripts/prepare-icons.ps1 && npm exec --yes --package=electron-builder@26.18.0 -- electron-builder --config electron-builder.json --win --x64 --dir --publish never && powershell.exe -NoProfile -File scripts/build-msix.ps1"
   },
   "keywords": [],
   "author": "SiriusXM Radio Inc.",

@@ -18,7 +18,7 @@
         ]
       }
     ],
-    "icon": "icon.ico",
+    "icon": "build/generated/icon.png",
     "artifactName": "SiriusXM-Setup.exe"
   },
   "nsis": {
@@ -30,8 +30,6 @@
     "createStartMenuShortcut": true,
     "shortcutName": "SiriusXM",
     "uninstallDisplayName": "SiriusXM",
-    "installerIcon": "icon.ico",
-    "uninstallerIcon": "icon.ico",
     "runAfterFinish": true,
     "deleteAppDataOnUninstall": false
   },
