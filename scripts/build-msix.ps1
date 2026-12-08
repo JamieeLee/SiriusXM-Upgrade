@@ -64,14 +64,33 @@ if (![string]::IsNullOrWhiteSpace($env:MSIX_CERTIFICATE_BASE64)) {
         $cert.Dispose()
     } finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }
 } else {
-    $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $publisher -FriendlyName 'SiriusXM Upgrade (unofficial)' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddYears(2) -CertStoreLocation 'Cert:\CurrentUser\My'
+    # Create a short-lived build-only private key in memory instead of using
+    # the PowerShell certificate provider (which is absent on some runners).
+    $rsa = [System.Security.Cryptography.RSA]::Create(2048)
+    $cert = $null
+    $pfx = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString() + '.pfx')
+    $password = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
     try {
-        & $signtool sign /fd SHA256 /s My /sha1 $cert.Thumbprint $output
+        $request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
+            $publisher, $rsa,
+            [System.Security.Cryptography.HashAlgorithmName]::SHA256,
+            [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        $request.CertificateExtensions.Add([System.Security.Cryptography.X509Certificates.X509BasicConstraintsExtension]::new($false, $false, 0, $true))
+        $request.CertificateExtensions.Add([System.Security.Cryptography.X509Certificates.X509KeyUsageExtension]::new(
+            [System.Security.Cryptography.X509Certificates.X509KeyUsageFlags]::DigitalSignature, $true))
+        $eku = [System.Security.Cryptography.OidCollection]::new()
+        [void]$eku.Add([System.Security.Cryptography.Oid]::new('1.3.6.1.5.5.7.3.3'))
+        $request.CertificateExtensions.Add([System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension]::new($eku, $false))
+        $cert = $request.CreateSelfSigned([DateTimeOffset]::UtcNow.AddMinutes(-5), [DateTimeOffset]::UtcNow.AddYears(2))
+        [IO.File]::WriteAllBytes($pfx, $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $password))
+        & $signtool sign /fd SHA256 /f $pfx /p $password $output
         if ($LASTEXITCODE -ne 0) { throw "SignTool failed: $LASTEXITCODE" }
-        Export-Certificate -Cert $cert -FilePath $certPath -Type CERT | Out-Null
+        [IO.File]::WriteAllBytes($certPath, $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
         Write-Host "Public signing certificate thumbprint: $($cert.Thumbprint)"
     } finally {
-        Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey -ErrorAction SilentlyContinue
+        Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+        if ($cert) { $cert.Dispose() }
+        $rsa.Dispose()
     }
 }
 Copy-Item (Join-Path $PSScriptRoot 'Install-SiriusXM.ps1') $bundle -Force
