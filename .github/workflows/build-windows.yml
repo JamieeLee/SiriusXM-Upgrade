@@ -53,5 +53,5 @@ jobs:
         if: matrix.format == 'msix'
         with:
           name: SiriusXM-Windows-MSIX
-          path: dist/*.msix
+          path: dist/msix-install/
           if-no-files-found: error

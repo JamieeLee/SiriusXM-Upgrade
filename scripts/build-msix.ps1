@@ -16,8 +16,7 @@ foreach ($size in @(150, 50, 44)) {
 }
 $pkg = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
 $version = "$($pkg.version).0"
-$signed = ![string]::IsNullOrWhiteSpace($env:MSIX_CERTIFICATE_BASE64)
-$publisher = if ($signed) { 'CN=JamieeLee' } else { 'CN=JamieeLee, OID.2.25.311729368913984317654407730594956997722=1' }
+$publisher = 'CN=JamieeLee'
 $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -44,16 +43,37 @@ $manifest = @"
 "@
 $manifestPath = Join-Path $stage 'AppxManifest.xml'
 [IO.File]::WriteAllText($manifestPath, $manifest, [Text.UTF8Encoding]::new($false))
-$filename = if ($signed) { 'SiriusXM.msix' } else { 'SiriusXM-Unsigned-Test.msix' }
-$output = Join-Path $dist $filename
+$bundle = Join-Path $dist 'msix-install'
+New-Item -ItemType Directory -Force $bundle | Out-Null
+$output = Join-Path $bundle 'SiriusXM.msix'
 & $makeappx pack /d $stage /p $output /o
 if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed: $LASTEXITCODE" }
-if ($signed) {
+
+$certPath = Join-Path $bundle 'SiriusXM-Publisher.cer'
+if (![string]::IsNullOrWhiteSpace($env:MSIX_CERTIFICATE_BASE64)) {
     $pfx = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString() + '.pfx')
     try {
         [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:MSIX_CERTIFICATE_BASE64))
+        $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
+            $pfx, $env:MSIX_CERTIFICATE_PASSWORD,
+            [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
+        if ($cert.Subject -ne $publisher) { throw "Signing certificate subject must be $publisher" }
         & $signtool sign /fd SHA256 /f $pfx /p $env:MSIX_CERTIFICATE_PASSWORD $output
         if ($LASTEXITCODE -ne 0) { throw "SignTool failed: $LASTEXITCODE" }
+        [IO.File]::WriteAllBytes($certPath, $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+        $cert.Dispose()
     } finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }
+} else {
+    $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $publisher -FriendlyName 'SiriusXM Upgrade (unofficial)' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddYears(2) -CertStoreLocation 'Cert:\CurrentUser\My'
+    try {
+        & $signtool sign /fd SHA256 /s My /sha1 $cert.Thumbprint $output
+        if ($LASTEXITCODE -ne 0) { throw "SignTool failed: $LASTEXITCODE" }
+        Export-Certificate -Cert $cert -FilePath $certPath -Type CERT | Out-Null
+        Write-Host "Public signing certificate thumbprint: $($cert.Thumbprint)"
+    } finally {
+        Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey -ErrorAction SilentlyContinue
+    }
 }
-Write-Host "Created $output"
+Copy-Item (Join-Path $PSScriptRoot 'Install-SiriusXM.ps1') $bundle -Force
+Copy-Item (Join-Path $PSScriptRoot 'Install-SiriusXM.cmd') $bundle -Force
+Write-Host "Created $output and local-trust installation bundle"

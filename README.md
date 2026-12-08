@@ -23,13 +23,11 @@ A SiriusXM account and subscription may be required to access content.
 
 Download the separate **SiriusXM-Windows-MSIX** artifact from [Actions](https://github.com/JamieeLee/SiriusXM-Upgrade/actions). Use either installer, not both. Uninstall the old build first if switching formats.
 
-Until a trusted signing certificate is configured, this is an unsigned developer test package, not a production installer. Extract the artifact, open an elevated PowerShell in the extracted folder, and run:
+Extract the entire ZIP and double-click `Install-SiriusXM.cmd` as your normal Windows user. The installer shows the independent publisher certificate and requests consent before importing it into Local Computer > Trusted People (administrator approval is required). It then installs the signed MSIX for your current user. No Windows SDK, developer mode, or unsigned-package option is required.
 
-```powershell
-Add-AppxPackage -Path ".\SiriusXM-Unsigned-Test.msix" -AllowUnsigned
-```
+The package is signed by the independent project, not SiriusXM. The ZIP includes only the public certificate, never the private signing key. Only install from a source you trust. To install manually, import the public certificate into Local Computer > Trusted People, then open `SiriusXM.msix` or use Add-AppxPackage.
 
-Windows 11 supports this explicit unsigned testing option. For regular double-click installation, configure a trusted code-signing PFX with subject `CN=JamieeLee` in repository Actions secrets `MSIX_CERTIFICATE_BASE64` and `MSIX_CERTIFICATE_PASSWORD`. Do not commit the certificate or private key. Signed and unsigned packages have different package identities.
+By default, each build creates a new self-signed certificate with the same publisher subject. New builds may require trusting the new certificate; for consistent trust across releases, maintain a private signing PFX with subject `CN=JamieeLee` in repository Actions secrets `MSIX_CERTIFICATE_BASE64` and `MSIX_CERTIFICATE_PASSWORD`. Never publish the PFX or private key. If you previously installed an unsigned test package, uninstall it before switching to this signed package. To remove local certificate trust after uninstalling, remove the matching certificate by thumbprint in the Local Computer Trusted People store.
 
 The MSIX build uses Windows-managed app data for the Electron profile and is intended to support Settings > Apps > Installed apps > SiriusXM > Advanced options (Terminate, Repair and Reset). Actual behavior needs Windows 11 testing. Reset is intended to clear login and cache.
 
